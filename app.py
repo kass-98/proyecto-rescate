@@ -1,6 +1,7 @@
 import streamlit as st
 import navegacion
 import razonamiento
+import motor_reglas
 
 # 1. Configuración de la página
 st.title("🛡️ Sistema Multi-Agente para la Gestión Autónoma de Emergencias y Rescate")
@@ -125,3 +126,38 @@ st.sidebar.write(f"**Probabilidad de Supervivencia:** {prob_final}%")
 if st.session_state.pos_alfa == pos_victima or st.session_state.pos_beta == pos_victima:
     st.sidebar.write("---")
     st.sidebar.markdown("<h3 style='color: #ff5555; text-align: center;'>🚨 VÍCTIMA LOCALIZADA - MISIÓN DE RESCATE EXITOSA</h3>", unsafe_allow_html=True)
+
+# 10. MÓDULO DE REGLAS Y BÚSQUEDA SISTEMÁTICA (UNIDAD 3)
+st.write("---")
+st.subheader("⚙️ Unidad 3: Motor de Inferencia y Análisis de Búsqueda")
+
+col_reglas, col_busqueda = st.columns(2)
+
+with col_reglas:
+    st.markdown("**Sistema Basado en Reglas (Forward Chaining)**")
+    hechos_finales, reglas_activadas = motor_reglas.ejecutar_motor_inferencia(
+        temperatura, nivel_humo, ruido_detectado, prob_final
+    )
+    st.info(f"**Decisión Táctica:** {hechos_finales['accion_robot']}")
+    st.warning(f"**Triaje Médico (SE):** {hechos_finales['prioridad_triaje']}")
+    
+    st.markdown("**Traza de Reglas Disparadas:**")
+    for regla in reglas_activadas:
+        st.code(regla, language="text")
+
+with col_busqueda:
+    st.markdown("**Búsqueda Sistemática (BFS) vs. Heurística (A*)**")
+    ruta_bfs, nodos_bfs = navegacion.algoritmo_bfs(mapa_edificio, st.session_state.pos_alfa, pos_victima)
+    ruta_a, nodos_a = navegacion.algoritmo_a_estrella_metricas(mapa_edificio, st.session_state.pos_alfa, pos_victima)
+    
+    st.metric(
+        label="Nodos Explorados con BFS (Búsqueda Ciega)", 
+        value=f"{nodos_bfs} nodos"
+    )
+    st.metric(
+        label="Nodos Explorados con A* (Heurística Manhattan)", 
+        value=f"{nodos_a} nodos",
+        delta=f"{nodos_a - nodos_bfs} nodos vs BFS",
+        delta_color="inverse"
+    )
+    st.caption(f"Longitud de ruta óptima hallada: {len(ruta_a) - 1} pasos desde la posición actual de R-Alfa.")
