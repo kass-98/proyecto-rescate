@@ -2,6 +2,7 @@ import streamlit as st
 import navegacion
 import razonamiento
 import motor_reglas
+import aplicaciones_ia
 
 # 1. Configuración de la página
 st.title("🛡️ Sistema Multi-Agente para la Gestión Autónoma de Emergencias y Rescate")
@@ -28,7 +29,7 @@ def dibujar_tablero(mapa, r_alfa, r_beta):
                 contenido = "🤖 <span style='color:#55ff55;'>R-Beta</span>"
             elif casilla == 1:
                 contenido = "🧱 Muro"
-            elif casilla == 2:
+            elif (fila_idx, col_idx) == st.session_state.pos_victima:
                 contenido = "🚨 Víctima"
             else:
                 contenido = "<span style='color:#8b949e;'>🌌 Vacío</span>"
@@ -41,6 +42,10 @@ if "pos_alfa" not in st.session_state:
     st.session_state.pos_alfa = (0, 0)
 if "pos_beta" not in st.session_state:
     st.session_state.pos_beta = (4, 4)
+if "pos_victima" not in st.session_state:
+    st.session_state.pos_victima = (0, 4)
+if "bateria_alfa" not in st.session_state:
+    st.session_state.bateria_alfa = 100.0
 
 # 6. Renderizar tablero
 st.write("---")
@@ -49,12 +54,13 @@ st.write("---")
 
 # 7. Panel de Control de Movimiento
 st.subheader("🕹️ Panel de Control del Operador")
-pos_victima = (0, 4)
+pos_victima = st.session_state.pos_victima
 
 if st.session_state.pos_alfa == pos_victima or st.session_state.pos_beta == pos_victima:
     if st.button("🔄 Reiniciar Simulación"):
         st.session_state.pos_alfa = (0, 0)
         st.session_state.pos_beta = (4, 4)
+        st.session_state.pos_victima = (0, 4)
         st.rerun()
 else:
     if st.button("Dar siguiente paso de rescate (Ambos Robots)"):
@@ -161,3 +167,67 @@ with col_busqueda:
         delta_color="inverse"
     )
     st.caption(f"Longitud de ruta óptima hallada: {len(ruta_a) - 1} pasos desde la posición actual de R-Alfa.")
+
+# 11. MÓDULO DE APLICACIONES CON TÉCNICAS DE IA (UNIDAD 4)
+st.write("---")
+st.subheader("🚀 Unidad 4: Aplicaciones Avanzadas de Inteligencia Artificial")
+
+tab_pln, tab_difusa, tab_rna, tab_vision, tab_robotica = st.tabs([
+    "💬 4.5 PLN (Comandos)", 
+    "🎛️ 4.4 Lógica Difusa", 
+    "🧠 4.2 Red Neuronal", 
+    "👁️ 4.3 Visión Artificial",
+    "🦾 4.1 Robótica"
+])
+
+with tab_pln:
+    st.markdown("**Procesamiento de Lenguaje Natural (Extracción de Intenciones y Entidades)**")
+    comando = st.text_input("Escribe una orden al robot:", value="R-Alfa ve a la fila 3 columna 4")
+    if st.button("Ejecutar Orden PLN"):
+        resultado_pln = aplicaciones_ia.procesar_comando_pln(comando)
+        st.json(resultado_pln)
+        if resultado_pln["intencion"] == "MOVER_A_COORDENADA" and resultado_pln["coordenadas"]:
+            f, c = resultado_pln["coordenadas"]
+            if mapa_edificio[f][c] != 1:
+                st.session_state.pos_victima = (f, c)
+                st.success(f"Objetivo actualizado a {resultado_pln['coordenadas']} para {resultado_pln['robot']}.")
+                st.rerun()
+            else:
+                st.error("La coordenada indicada corresponde a un muro (obstáculo).")
+
+with tab_difusa:
+    st.markdown("**Controlador Difuso Mamdani (Regulación de Velocidad)**")
+    dist_obs = st.slider("Proximidad a obstáculo (cm)", min_value=10, max_value=200, value=95)
+    vel_difusa, membresias = aplicaciones_ia.controlador_difuso_velocidad(dist_obs, temperatura)
+    c1, c2 = st.columns(2)
+    c1.metric("Velocidad Recomendada por Actuadores", f"{vel_difusa} %")
+    c2.write("**Grados de Membresía (Distancia):**")
+    c2.json(membresias)
+
+with tab_rna:
+    st.markdown("**Perceptrón Multicapa (MLP) - Clasificación de Daño Estructural**")
+    col_v, col_g = st.columns(2)
+    vibracion = col_v.slider("Sensor Sísmico: Vibración (Hz)", 0, 100, 35)
+    grieta = col_g.slider("Sensor Láser: Ancho de Grieta (mm)", 0, 50, 12)
+    diagnostico_rna, probs_rna = aplicaciones_ia.evaluar_dano_estructural_rna(vibracion, grieta, temperatura)
+    st.info(f"**Clasificación de la Red Neuronal:** {diagnostico_rna}")
+    st.bar_chart(probs_rna)
+
+with tab_vision:
+    st.markdown("**Visión Artificial con OpenCV (Segmentación HSV y Detección de Contornos)**")
+    senal_pared = st.selectbox(
+        "Simular lectura de cámara frontal del robot:",
+        ["Señal Roja (Fuego / Peligro)", "Señal Verde (Ruta de Evacuación)", "Señal Azul (Zona de Víctima / Auxilio)", "Pared Vacía"]
+    )
+    imagen_procesada, texto_deteccion = aplicaciones_ia.procesar_camara_opencv(senal_pared)
+    col_img, col_det = st.columns([1, 1])
+    col_img.image(imagen_procesada, caption="Feed Cámara Robot (Bounding Box OpenCV)")
+    col_det.success(texto_deteccion)
+
+with tab_robotica:
+    st.markdown("**Modelo Cinemático Diferencial y Telemetría de Actuadores**")
+    telemetria = aplicaciones_ia.calcular_cinematica_actuadores((0, 0), st.session_state.pos_alfa, st.session_state.bateria_alfa)
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Orientación R-Alfa", telemetria["orientacion"])
+    m2.metric("Batería Restante", f"{telemetria['bateria']}%")
+    m3.write(f"**Estado de Motores:**\n{telemetria['estado_motores']}")
